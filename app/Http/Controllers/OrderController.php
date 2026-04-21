@@ -37,7 +37,7 @@ class OrderController extends Controller
         return response()->json($order, 200);
     }
 
-   
+
     public function store(Request $request)
     {
         $request->validate([
@@ -46,7 +46,12 @@ class OrderController extends Controller
             'date_of_delivery' => 'required'
         ]);
 
+        // جلب الموقع مع التأكد من وجوده لتجنب خطأ null
         $location = Location::where('user_id', Auth::id())->first();
+
+        if (!$location) {
+            return response()->json(['message' => 'User location not found. Please add a location first.'], 422);
+        }
 
         // استخدام Transaction لضمان سلامة البيانات (المطلب 8 - ACID)
         return DB::transaction(function () use ($request, $location) {
@@ -77,9 +82,9 @@ class OrderController extends Controller
     {
         // تعريف مفتاح القفل لكل منتج (المطلب 1)
         $lockKey = "purchase_product_" . $item_data['product_id'];
-        $lock = Cache::lock($lockKey, 10); // القفل صالح لمدة 10 ثوانٍ
+        $lock = Cache::lock($lockKey, 300); // القفل صالح لمدة 300 ثانية
 
-        // محاولة الحصول على القفل [كما في الصورة المرفقة]
+        // محاولة الحصول على القفل
         if (!$lock->get()) {
             throw new \Exception("المنتج (ID: {$item_data['product_id']}) قيد المعالجة حالياً، يرجى المحاولة لاحقاً.");
         }
@@ -101,7 +106,7 @@ class OrderController extends Controller
                           ->lockForUpdate()
                           ->first();
 
-        if ($product && $product->quantity >= $item_data['quantity']) {
+        if ($product && $product->amount >= $item_data['quantity']) {
             // إنشاء عنصر الطلب
             OrderItem::create([
                 'order_id' => $order->id,
@@ -111,7 +116,7 @@ class OrderController extends Controller
             ]);
 
             // تحديث كمية المنتج في المخزن (المطلب 1)
-            $product->decrement('quantity', $item_data['quantity']);
+            $product->decrement('amount', $item_data['quantity']);
         } else {
             // في حال فشل الكمية، التراجع عن كل شي (Rollback) بفضل الـ Transaction
             throw new \Exception("عذراً، الكمية غير كافية للمنتج رقم: " . $item_data['product_id']);

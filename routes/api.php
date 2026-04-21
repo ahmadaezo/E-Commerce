@@ -18,7 +18,7 @@ use App\Http\Controllers\LocationController;
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login']);
 
-Route::get('/brands', [BrandController::class, 'index']);
+Route::middleware('throttle:orders_api')->get('/brands', [BrandController::class, 'index']);
 Route::get('/brands/{id}', [BrandController::class, 'show']);
 
 Route::get('/categories', [CategoryController::class, 'index']);
@@ -32,7 +32,7 @@ Route::group(['middleware' => ['auth:sanctum']], function () {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::post('/user/update', [AuthController::class, 'updateProfile']);
 
-  
+
     Route::group(['middleware' => 'is_admin'], function () {
         Route::post('/brands', [BrandController::class, 'store']);
         Route::post('/brands/{id}', [BrandController::class, 'update']);
@@ -62,7 +62,7 @@ Route::group(['middleware' => ['auth:sanctum']], function () {
         Route::get('/orders', [OrderController::class, 'index']);
     });
 
-    Route::post('/orders', [OrderController::class, 'store']);
+    Route::middleware('throttle:orders_api')->post('/orders', [OrderController::class, 'store']);
     Route::get('/orders/{id}', [OrderController::class, 'show']);
     Route::get('/orders/{id}/items', [OrderController::class, 'get_order_items']);
     Route::get('/users/{id}/orders', [OrderController::class, 'get_user_orders']);
